@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "847025320914",
+    "project_id": "kleaguer",
+    "storage_bucket": "kleaguer.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:847025320914:android:80ee56206678d7a1484e0b",
+        "android_client_info": {
+          "package_name": "com.kleaguer.kleaguer_android"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBEqctydH5lOiCKm7SMIa3neNa5S2z_JC0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
