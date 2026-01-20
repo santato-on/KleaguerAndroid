@@ -411,10 +411,7 @@ class _SportSelectionPageState extends State<SportSelectionPage> {
               ? IconButton(
                   icon: const Icon(Icons.arrow_back),
                   onPressed: () {
-                    Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(builder: (context) => const MyApp()),
-                      (route) => false,
-                    );
+                    Navigator.of(context).pop();
                   },
                 )
               : null,
@@ -433,10 +430,7 @@ class _SportSelectionPageState extends State<SportSelectionPage> {
             ? IconButton(
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () {
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (context) => const MyApp()),
-                    (route) => false,
-                  );
+                  Navigator.of(context).pop();
                 },
               )
             : null,
@@ -1140,14 +1134,13 @@ class _SubscribedPlayersPageState extends State<SubscribedPlayersPage> with Widg
                   const SizedBox(height: 30),
                   ElevatedButton(
                     onPressed: () {
-                      Navigator.of(context).pushAndRemoveUntil(
+                      Navigator.of(context).push(
                         MaterialPageRoute(
                           builder: (context) => SportSelectionPage(
                             userId: widget.userId,
-                            canPop: true,  // 구독 선수 없어도 뒤로가기 가능
+                            canPop: true,
                           ),
                         ),
-                        (route) => false,
                       );
                     },
                     style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700),
@@ -1335,14 +1328,13 @@ class _SubscribedPlayersPageState extends State<SubscribedPlayersPage> with Widg
                     width: double.infinity,
                     child: ElevatedButton.icon(
                       onPressed: () {
-                        Navigator.of(context).pushAndRemoveUntil(
+                        Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (context) => SportSelectionPage(
                               userId: widget.userId,
-                              canPop: true,  // 구독 중일 때는 뒤로가기 있음
+                              canPop: true,
                             ),
                           ),
-                          (route) => false,
                         );
                       },
                       style: ElevatedButton.styleFrom(
