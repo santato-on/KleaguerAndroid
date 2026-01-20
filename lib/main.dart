@@ -197,7 +197,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
         try {
           setState(() => _statusMessage = '구독 정보 확인 중...');
           final response = await http.post(
-            Uri.parse('https://voluntary-stand-accountability-rocks.trycloudflare.com/kleaguers/api/subscriptions/list/'),
+            Uri.parse('http://100.116.197.50:8000/kleaguers/api/subscriptions/list/'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({'user_id': _userId}),
           );
@@ -245,7 +245,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
         if (token != null) {
           setState(() => _statusMessage = '서버에 토큰 등록 중...');
           final response = await http.post(
-            Uri.parse('https://voluntary-stand-accountability-rocks.trycloudflare.com/kleaguers/fcm/register/'),
+            Uri.parse('http://100.116.197.50:8000/kleaguers/fcm/register/'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({'token': token, 'device_type': 'android'}),
           );
@@ -342,7 +342,7 @@ class _SportSelectionPageState extends State<SportSelectionPage> {
   Future<void> _loadSports() async {
     try {
       final response = await http.get(
-        Uri.parse('https://voluntary-stand-accountability-rocks.trycloudflare.com/kleaguers/api/sports/'),
+        Uri.parse('http://100.116.197.50:8000/kleaguers/api/sports/'),
         headers: {'Content-Type': 'application/json'},
       );
 
@@ -596,7 +596,7 @@ class _PlayerSelectionPageState extends State<PlayerSelectionPage> {
   Future<void> _loadPlayers() async {
     try {
       final response = await http.post(
-        Uri.parse('https://voluntary-stand-accountability-rocks.trycloudflare.com/kleaguers/api/players/'),
+        Uri.parse('http://100.116.197.50:8000/kleaguers/api/players/'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
           'user_id': widget.userId,
@@ -820,7 +820,7 @@ class _PlayerSelectionPageState extends State<PlayerSelectionPage> {
                   
                   try {
                     final response = await http.post(
-                      Uri.parse('https://voluntary-stand-accountability-rocks.trycloudflare.com/kleaguers/api/subscriptions/'),
+                      Uri.parse('http://100.116.197.50:8000/kleaguers/api/subscriptions/'),
                       headers: {'Content-Type': 'application/json'},
                       body: jsonEncode(data),
                     );
@@ -926,7 +926,7 @@ class _SubscribedPlayersPageState extends State<SubscribedPlayersPage> with Widg
     try {
       print('서버에서 구독 리스트 새로고침 중...');
       final response = await http.post(
-        Uri.parse('https://voluntary-stand-accountability-rocks.trycloudflare.com/kleaguers/api/subscriptions/list/'),
+        Uri.parse('http://100.116.197.50:8000/kleaguers/api/subscriptions/list/'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'user_id': widget.userId}),
       );
@@ -1028,7 +1028,7 @@ class _SubscribedPlayersPageState extends State<SubscribedPlayersPage> with Widg
                 print('구독 취소 요청: $requestBody');
                 
                 final response = await http.post(
-                  Uri.parse('https://voluntary-stand-accountability-rocks.trycloudflare.com/kleaguers/api/subscriptions/'),
+                  Uri.parse('http://100.116.197.50:8000/kleaguers/api/subscriptions/'),
                   headers: {'Content-Type': 'application/json'},
                   body: jsonEncode(requestBody),
                 );
