@@ -197,7 +197,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
         try {
           setState(() => _statusMessage = '구독 정보 확인 중...');
           final response = await http.post(
-            Uri.parse('https://voluntary-stand-accountability-rocks.trycloudflare.com/kleaguers/api/subscriptions/list/'),
+            Uri.parse('http://100.116.197.50:8000/kleaguers/api/subscriptions/list/'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({'user_id': _userId}),
           );
@@ -245,7 +245,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
         if (token != null) {
           setState(() => _statusMessage = '서버에 토큰 등록 중...');
           final response = await http.post(
-            Uri.parse('https://voluntary-stand-accountability-rocks.trycloudflare.com/kleaguers/fcm/register/'),
+            Uri.parse('http://100.116.197.50:8000/kleaguers/fcm/register/'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({'token': token, 'device_type': 'android'}),
           );
@@ -342,7 +342,7 @@ class _SportSelectionPageState extends State<SportSelectionPage> {
   Future<void> _loadSports() async {
     try {
       final response = await http.get(
-        Uri.parse('https://voluntary-stand-accountability-rocks.trycloudflare.com/kleaguers/api/sports/'),
+        Uri.parse('http://100.116.197.50:8000/kleaguers/api/sports/'),
         headers: {'Content-Type': 'application/json'},
       );
 
@@ -402,7 +402,52 @@ class _SportSelectionPageState extends State<SportSelectionPage> {
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return Scaffold(
+      return PopScope(
+        canPop: widget.canPop,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!widget.canPop) {
+            // 뒤로가기 버튼 차단 시 구독 선수 목록으로 이동
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(builder: (context) => const MyApp()),
+              (route) => false,
+            );
+          }
+        },
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('관심 종목 선택'),
+            backgroundColor: Colors.blue.shade700,
+            foregroundColor: Colors.white,
+            leading: widget.canPop
+                ? IconButton(
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: () {
+                      Navigator.of(context).pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (context) => const MyApp()),
+                        (route) => false,
+                      );
+                    },
+                  )
+                : null,
+          ),
+          body: const Center(
+            child: CircularProgressIndicator(),
+          ),
+        ),
+      );
+    }
+    return PopScope(
+      canPop: widget.canPop,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!widget.canPop) {
+          // 뒤로가기 버튼 차단 시 구독 선수 목록으로 이동
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (context) => const MyApp()),
+            (route) => false,
+          );
+        }
+      },
+      child: Scaffold(
         appBar: AppBar(
           title: const Text('관심 종목 선택'),
           backgroundColor: Colors.blue.shade700,
@@ -419,28 +464,6 @@ class _SportSelectionPageState extends State<SportSelectionPage> {
                 )
               : null,
         ),
-        body: const Center(
-          child: CircularProgressIndicator(),
-        ),
-      );
-    }
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('관심 종목 선택'),
-        backgroundColor: Colors.blue.shade700,
-        foregroundColor: Colors.white,
-        leading: widget.canPop
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () {
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (context) => const MyApp()),
-                    (route) => false,
-                  );
-                },
-              )
-            : null,
-      ),
       body: Column(
         children: [
           Container(
@@ -556,6 +579,7 @@ class _SportSelectionPageState extends State<SportSelectionPage> {
           ),
         ],
       ),
+      ),
     );
   }
 }
@@ -596,7 +620,7 @@ class _PlayerSelectionPageState extends State<PlayerSelectionPage> {
   Future<void> _loadPlayers() async {
     try {
       final response = await http.post(
-        Uri.parse('https://voluntary-stand-accountability-rocks.trycloudflare.com/kleaguers/api/players/'),
+        Uri.parse('http://100.116.197.50:8000/kleaguers/api/players/'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
           'user_id': widget.userId,
@@ -820,7 +844,7 @@ class _PlayerSelectionPageState extends State<PlayerSelectionPage> {
                   
                   try {
                     final response = await http.post(
-                      Uri.parse('https://voluntary-stand-accountability-rocks.trycloudflare.com/kleaguers/api/subscriptions/'),
+                      Uri.parse('http://100.116.197.50:8000/kleaguers/api/subscriptions/'),
                       headers: {'Content-Type': 'application/json'},
                       body: jsonEncode(data),
                     );
@@ -926,7 +950,7 @@ class _SubscribedPlayersPageState extends State<SubscribedPlayersPage> with Widg
     try {
       print('서버에서 구독 리스트 새로고침 중...');
       final response = await http.post(
-        Uri.parse('https://voluntary-stand-accountability-rocks.trycloudflare.com/kleaguers/api/subscriptions/list/'),
+        Uri.parse('http://100.116.197.50:8000/kleaguers/api/subscriptions/list/'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'user_id': widget.userId}),
       );
@@ -1028,7 +1052,7 @@ class _SubscribedPlayersPageState extends State<SubscribedPlayersPage> with Widg
                 print('구독 취소 요청: $requestBody');
                 
                 final response = await http.post(
-                  Uri.parse('https://voluntary-stand-accountability-rocks.trycloudflare.com/kleaguers/api/subscriptions/'),
+                  Uri.parse('http://100.116.197.50:8000/kleaguers/api/subscriptions/'),
                   headers: {'Content-Type': 'application/json'},
                   body: jsonEncode(requestBody),
                 );
