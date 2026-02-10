@@ -7,76 +7,135 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:convert';
 
-// Background message handler
-Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp();
-  print('========== 백그라운드 메시지 수신 ==========');
-  print('메시지 ID: ${message.messageId}');
-  print('제목: ${message.notification?.title}');
-  print('내용: ${message.notification?.body}');
-  print('데이터: ${message.data}');
-  
-  // 알림 저장
-  try {
-    await _saveNotification(message);
-    print('백그라운드 알림 저장 완료');
-  } catch (e) {
-    print('백그라운드 알림 저장 실패: $e');
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart' as p;
+
+class DatabaseHelper {
+  static final DatabaseHelper _instance = DatabaseHelper._internal();
+  static Database? _database;
+
+  factory DatabaseHelper() => _instance;
+  DatabaseHelper._internal();
+
+  // Background message handler
+  @pragma('vm:entry-point') // 추가: 백그라운드 격리 엔진에서 실행되도록 보장
+  Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+    await Firebase.initializeApp();
+    print('========== 백그라운드 메시지 수신 ==========');
+    print('메시지 ID: ${message.messageId}');
+    print('제목: ${message.notification?.title}');
+    print('내용: ${message.notification?.body}');
+    print('데이터: ${message.data}');
+    
+    // 알림 저장
+    try {
+      await _saveNotification(message);
+      print('백그라운드 알림 저장 완료');
+    } catch (e) {
+      print('백그라운드 알림 저장 실패: $e');
+    }
+  }
+
+  Future<Database> get database async {
+    if (_database != null) return _database!;
+    _database = await _initDatabase();
+    return _database!;
+  }
+
+  Future<Database> _initDatabase() async {
+    String path = p.join(await getDatabasesPath(), 'kleaguer.db');
+    return await openDatabase(
+      path,
+      version: 1,
+      onCreate: (db, version) async {
+        // 선수 정보 테이블: 표 형태로 각 필드를 정의
+        await db.execute('''
+          CREATE TABLE players(
+            id INTEGER PRIMARY KEY,
+            name TEXT,
+            team TEXT,
+            club TEXT,
+            league TEXT,
+            next_match_time TEXT,
+            next_match_link TEXT
+          )
+        ''');
+        // 알림 내역 테이블: data 필드 제외, 필요한 정보만 정의
+        await db.execute('''
+          CREATE TABLE notifications(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT,
+            body TEXT,
+            timestamp TEXT
+          )
+        ''');
+      },
+    );
+  }
+
+  // 선수 관리 메서드들
+  Future<void> savePlayers(List<Map<String, dynamic>> players) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('players');
+      for (var player in players) {
+        await txn.insert('players', {
+          'id': player['id'],
+          'name': player['name'],
+          'team': player['team'],
+          'club': player['club'],
+          'league': player['league'],
+          'next_match_time': player['next_match_time'],
+          'next_match_link': player['next_match_link'] ?? '',
+        });
+      }
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getPlayers() async {
+    final db = await database;
+    return await db.query('players');
+  }
+
+  // 알림 관리 메서드 (최적화 반영)
+  Future<void> insertNotification(String title, String body) async {
+    final db = await database;
+    await db.insert('notifications', {
+      'title': title,
+      'body': body,
+      'timestamp': DateTime.now().toIso8601String(),
+    });
+    // 최적화: 7일 이상 된 알림 자동 삭제 및 최대 100개 유지
+    await db.execute("DELETE FROM notifications WHERE timestamp < datetime('now', '-7 days')");
+    await db.execute('''
+      DELETE FROM notifications WHERE id NOT IN (
+        SELECT id FROM notifications ORDER BY timestamp DESC LIMIT 100
+      )
+    ''');
+  }
+
+  Future<List<Map<String, dynamic>>> getNotifications() async {
+    final db = await database;
+    return await db.query('notifications', orderBy: 'timestamp DESC');
+  }
+
+  Future<void> clearNotifications() async {
+    final db = await database;
+    await db.delete('notifications');
   }
 }
 
 // 알림 저장 함수
 Future<void> _saveNotification(RemoteMessage message) async {
   try {
-    print('알림 저장 시작...');
+    final String title = message.notification?.title ?? '알림';
+    final String body = message.notification?.body ?? '';
     
-    final prefs = await SharedPreferences.getInstance();
-    final notificationsJson = prefs.getString('notifications') ?? '[]';
-    print('기존 알림 데이터: $notificationsJson');
-    
-    final List<dynamic> notifications = jsonDecode(notificationsJson);
-    print('파싱된 알림 개수: ${notifications.length}');
-    
-    final newNotification = {
-      'title': message.notification?.title ?? '알림',
-      'body': message.notification?.body ?? '',
-      'data': message.data,
-      'timestamp': DateTime.now().toIso8601String(),
-    };
-    
-    print('새 알림 추가: $newNotification');
-    
-    notifications.insert(0, newNotification);
-    print('삽입 후 알림 개수: ${notifications.length}');
-    
-    // 일주일 이상 지난 알림 제거
-    final now = DateTime.now();
-    notifications.removeWhere((notification) {
-      try {
-        final timestamp = DateTime.parse(notification['timestamp']);
-        final difference = now.difference(timestamp);
-        return difference.inDays >= 7;
-      } catch (e) {
-        return false;
-      }
-    });
-    
-    print('7일 이상 지난 알림 제거 후 개수: ${notifications.length}');
-    
-    // 최대 100개까지만 저장
-    if (notifications.length > 100) {
-      notifications.removeRange(100, notifications.length);
-    }
-    
-    final encodedJson = jsonEncode(notifications);
-    await prefs.setString('notifications', encodedJson);
-    print('SharedPreferences에 저장 완료');
-    print('저장된 JSON 길이: ${encodedJson.length}');
-    
+    // DB 헬퍼를 통해 제목과 본문만 저장 (data 필드 제외로 용량 절약)
+    await DatabaseHelper().insertNotification(title, body);
+    print('DB에 알림 저장 완료');
   } catch (e) {
     print('❌ 알림 저장 실패: $e');
-    print('에러 스택트레이스:');
-    print(e);
   }
 }
 
@@ -197,7 +256,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
         try {
           setState(() => _statusMessage = '구독 정보 확인 중...');
           final response = await http.post(
-            Uri.parse('http://100.116.197.50:8000/kleaguers/api/subscriptions/list/'),
+            Uri.parse('http://168.107.4.121:8000/kleaguers/api/subscriptions/list/'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({'user_id': _userId}),
           );
@@ -245,7 +304,7 @@ class _InitialSetupPageState extends State<InitialSetupPage> {
         if (token != null) {
           setState(() => _statusMessage = '서버에 토큰 등록 중...');
           final response = await http.post(
-            Uri.parse('http://100.116.197.50:8000/kleaguers/fcm/register/'),
+            Uri.parse('http://168.107.4.121:8000/kleaguers/fcm/register/'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({'token': token, 'device_type': 'android'}),
           );
@@ -342,7 +401,7 @@ class _SportSelectionPageState extends State<SportSelectionPage> {
   Future<void> _loadSports() async {
     try {
       final response = await http.get(
-        Uri.parse('http://100.116.197.50:8000/kleaguers/api/sports/'),
+        Uri.parse('http://168.107.4.121:8000/kleaguers/api/sports/'),
         headers: {'Content-Type': 'application/json'},
       );
 
@@ -590,7 +649,7 @@ class _PlayerSelectionPageState extends State<PlayerSelectionPage> {
   Future<void> _loadPlayers() async {
     try {
       final response = await http.post(
-        Uri.parse('http://100.116.197.50:8000/kleaguers/api/players/'),
+        Uri.parse('http://168.107.4.121:8000/kleaguers/api/players/'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
           'user_id': widget.userId,
@@ -814,7 +873,7 @@ class _PlayerSelectionPageState extends State<PlayerSelectionPage> {
                   
                   try {
                     final response = await http.post(
-                      Uri.parse('http://100.116.197.50:8000/kleaguers/api/subscriptions/'),
+                      Uri.parse('http://168.107.4.121:8000/kleaguers/api/subscriptions/'),
                       headers: {'Content-Type': 'application/json'},
                       body: jsonEncode(data),
                     );
@@ -920,7 +979,7 @@ class _SubscribedPlayersPageState extends State<SubscribedPlayersPage> with Widg
     try {
       print('서버에서 구독 리스트 새로고침 중...');
       final response = await http.post(
-        Uri.parse('http://100.116.197.50:8000/kleaguers/api/subscriptions/list/'),
+        Uri.parse('http://168.107.4.121:8000/kleaguers/api/subscriptions/list/'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'user_id': widget.userId}),
       );
@@ -936,31 +995,22 @@ class _SubscribedPlayersPageState extends State<SubscribedPlayersPage> with Widg
         }
 
         if (playersList.isNotEmpty) {
-          final updatedPlayers = playersList.map((player) {
-            final matchLink = player['next_match_link']?.toString() ?? '';
-            print('[DEBUG] player_id: ${player['player_id']}, next_match_link: $matchLink');
-            return {
-              'id': player['player_id'] ?? 0,  // 중요: subscription의 player_id를 id로 저장
-              'name': player['name_k']?.toString() ?? player['name']?.toString() ?? '',
-              'team': player['team']?.toString() ?? '',
-              'club': player['club']?.toString() ?? '',
-              'league': player['league']?.toString() ?? '',
-              'next_match_time': player['next_match_time']?.toString() ?? '',
-              'next_match_link': matchLink,
-            };
+          final updatedPlayers = playersList.map((player) => {
+            'id': player['player_id'] ?? 0,
+            'name': player['name_k']?.toString() ?? player['name']?.toString() ?? '',
+            'team': player['team']?.toString() ?? '',
+            'club': player['club']?.toString() ?? '',
+            'league': player['league']?.toString() ?? '',
+            'next_match_time': player['next_match_time']?.toString() ?? '',
+            'next_match_link': player['next_match_link']?.toString() ?? '',
           }).toList();
 
-          print('파싱된 선수 데이터 첫 번째: ${updatedPlayers[0]}');
-
-          // 로컬에도 저장
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('subscribed_players', jsonEncode(updatedPlayers));
+          // 수정: SharedPreferences 대신 DB에 저장
+          await DatabaseHelper().savePlayers(updatedPlayers);
 
           setState(() {
             _currentPlayers = updatedPlayers;
           });
-          
-          print('구독 리스트 업데이트 완료: ${updatedPlayers.length}명');
         }
       }
     } catch (e) {
@@ -1022,7 +1072,7 @@ class _SubscribedPlayersPageState extends State<SubscribedPlayersPage> with Widg
                 print('구독 취소 요청: $requestBody');
                 
                 final response = await http.post(
-                  Uri.parse('http://100.116.197.50:8000/kleaguers/api/subscriptions/'),
+                  Uri.parse('http://168.107.4.121:8000/kleaguers/api/subscriptions/'),
                   headers: {'Content-Type': 'application/json'},
                   body: jsonEncode(requestBody),
                 );
@@ -1372,47 +1422,16 @@ class _NotificationHistoryPageState extends State<NotificationHistoryPage> {
 
   Future<void> _loadNotifications() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final notificationsJson = prefs.getString('notifications') ?? '[]';
-      final List<dynamic> notifications = jsonDecode(notificationsJson);
-      
-      // 일주일 이상 지난 알림 필터링
-      final now = DateTime.now();
-      final filteredNotifications = <dynamic>[];
-      
-      for (var notification in notifications) {
-        try {
-          final timestamp = DateTime.parse(notification['timestamp']);
-          final difference = now.difference(timestamp);
-          if (difference.inDays < 7) {
-            filteredNotifications.add(notification);
-          }
-        } catch (e) {
-          // 타임스탬프 파싱 실패한 알림은 제외
-          print('알림 타임스탬프 파싱 실패: $e');
-        }
-      }
-      
-      // 필터링된 알림이 원본과 다르면 저장소 업데이트
-      if (filteredNotifications.length != notifications.length) {
-        print('만료된 알림 ${notifications.length - filteredNotifications.length}개 제거');
-        await prefs.setString('notifications', jsonEncode(filteredNotifications));
-      }
+      // 수정: DB에서 직접 쿼리하여 가져옴
+      final notifications = await DatabaseHelper().getNotifications();
       
       setState(() {
-        _notifications = filteredNotifications.map((n) => {
-          'title': n['title'] ?? '알림',
-          'body': n['body'] ?? '',
-          'data': n['data'] ?? {},
-          'timestamp': n['timestamp'] ?? '',
-        }).toList();
+        _notifications = notifications;
         _isLoading = false;
       });
     } catch (e) {
       print('알림 불러오기 실패: $e');
-      setState(() {
-        _isLoading = false;
-      });
+      setState(() => _isLoading = false);
     }
   }
 
